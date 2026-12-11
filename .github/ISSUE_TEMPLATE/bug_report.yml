@@ -1,0 +1,183 @@
+name: Bug report
+description: Report a bootloop, a touchscreen that dies after screen lock, or another problem with the nikel LineageOS 15.1 build.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Read [BUG_REPORTING.md](https://github.com/CoreXGT/RedmiNote4-nikel-LineageOS15.1/blob/main/BUG_REPORTING.md) before submitting.**
+
+        Reports without logs cannot be diagnosed. Attach `.txt` or `.zip` files; do not paste thousands of lines.
+        Remove IMEI, serial numbers, phone numbers, MAC addresses and Wi-Fi names from every file.
+
+        **Never upload** `nvram`, `nvdata`, `proinfo`, `devinfo`, `tee1/tee2`, `preloader` or `lk` dumps.
+
+        You may write the description in English or Indonesian.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Pre-flight checks
+      options:
+        - label: I searched the existing issues (open and closed) and this is not a duplicate.
+          required: true
+        - label: I checked the ZIP checksum (SHA256 or MD5) against the release.
+          required: true
+        - label: I read BUG_REPORTING.md and I understand that a report without logs cannot be diagnosed.
+          required: true
+
+  - type: dropdown
+    id: problem
+    attributes:
+      label: Problem type
+      options:
+        - Bootloop / device does not boot
+        - Touchscreen dead after screen lock
+        - Flash failed / ZIP will not install
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: build_zip
+    attributes:
+      label: Build / ZIP filename
+      description: The exact filename you flashed.
+      placeholder: lineage-15.1-20261206-UNOFFICIAL-nikel.zip
+    validations:
+      required: true
+
+  - type: input
+    id: checksum
+    attributes:
+      label: SHA256 or MD5 of the ZIP
+      description: "Linux: sha256sum <file> (no -c; compare the printed hash with the Release page). Windows: certutil -hashfile <file> SHA256"
+      placeholder: Paste the full hash here
+    validations:
+      required: true
+
+  - type: dropdown
+    id: variant
+    attributes:
+      label: Device variant
+      options:
+        - 2 GB RAM / 16 GB storage
+        - 3 GB RAM / 32 GB storage
+        - 3 GB RAM / 64 GB storage
+        - 4 GB RAM / 64 GB storage
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: previous_rom
+    attributes:
+      label: Previous ROM / MIUI version
+      description: What was installed before you flashed this build?
+      placeholder: MIUI 9.3.21 / LineageOS 14.1 / another 15.1 build
+    validations:
+      required: true
+
+  - type: input
+    id: twrp
+    attributes:
+      label: TWRP version
+      placeholder: 3.3.1-0 / 3.7.0_9-0 / other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: format_data
+    attributes:
+      label: Did you use Format Data (TWRP → Wipe → Format Data → type "yes")?
+      options:
+        - Yes, Format Data (typed "yes")
+        - No, only Wipe / factory reset
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: flash_ok
+    attributes:
+      label: Did flashing finish without an error?
+      options:
+        - Yes, it finished without error
+        - No, an error was shown (attach a screenshot and the TWRP log)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Exact symptom
+      description: Describe what happens. For a bootloop, say whether the logo repeats, the screen stays black, or the phone is stuck. Does it recover after a reboot? Does touch work in TWRP?
+      placeholder: |
+        - What happens:
+        - How long until it reboots / hangs:
+        - Does it recover after a reboot:
+        - Does touch work in TWRP:
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Flash ...
+        2. Boot ...
+        3. Lock the screen ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware info (only if the ROM boots)
+      description: Paste the output of these commands. Write "ROM does not boot" if you cannot run them.
+      render: shell
+      placeholder: |
+        $ adb shell 'cat /proc/tp_info; cat /proc/tp_lockdown_info'
+        ...
+        $ adb shell 'dmesg | grep -iE "lcm|nt35532|nt35596|tianma|mobicore|t-base"'
+        ...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: logs
+    attributes:
+      label: Logs attached
+      description: See BUG_REPORTING.md for the exact commands. Attach files; do not paste them inline.
+      options:
+        - label: /sys/fs/pstore/ (whole folder or .tgz)
+        - label: last_kmsg.txt
+        - label: recovery.log / last_log (TWRP)
+        - label: dmesg.txt
+        - label: logcat.txt
+        - label: I could not capture some of these (explain why in the symptom field)
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you already tried?
+      description: For example - formatted data again, reflashed the same ZIP, used a different TWRP, flashed another boot.img. Include the result.
+      placeholder: |
+        - Format Data again: result
+        - Reflash the same ZIP: result
+        - Other:
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I removed IMEI, serial numbers, phone numbers, MAC addresses and Wi-Fi names from the attached logs.
+          required: true
+        - label: I did not attach nvram, nvdata, proinfo, devinfo, tee1/tee2, preloader or lk dumps.
+          required: true

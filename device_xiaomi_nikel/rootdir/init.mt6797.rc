@@ -486,9 +486,10 @@ on post-fs-data
     # secure memory
     chown system system /proc/secmem0
 
-    # mcDriverDaemon
-    mkdir /data/app/mcRegistry 0775 system system
-    mkdir /data/app/mcRegistry/TbStorage 0775 system system
+    # mcDriverDaemon storage now lives in /data/misc/mcregistr
+    # (created by /system/etc/init/nikel-fp.rc, from the patched daemon);
+    # do NOT mkdir /data/app/mcRegistry here — PackageManagerService
+    # deletes every non-APK directory under /data/app at systemReady.
 
     chmod 0666 /dev/exm0
 

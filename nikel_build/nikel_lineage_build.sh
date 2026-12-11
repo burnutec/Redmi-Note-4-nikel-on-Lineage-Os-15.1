@@ -18,9 +18,12 @@
 # Nothing here touches the phone.
 # ---------------------------------------------------------------------------
 set -e
+# AOSP ckati/ninja open many files; the default soft limit (1024) is too low
+# and fails with "Too many open files". Raise it (hard limit is much higher).
+ulimit -n 16384 2>/dev/null || true
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOS="${LOS:-$HOME/lineage}"
-SHIFT_VENDOR="${SHIFT_VENDOR:-$HOME/nikel/shift-vendor}"
+LOS="${LOS_DIR:-${LOS:-$HOME/lineage}}"
+SHIFT_VENDOR="${SHIFT_VENDOR_DIR:-${SHIFT_VENDOR:-$HOME/nikel/shift-vendor}}"
 STOCK="${STOCK:-$HERE/stock-3x64}"
 export PATH="$HOME/bin:$PATH"
 
@@ -100,7 +103,7 @@ extract)
     fi
     [ -d "$STOCK/system" ] || { echo "missing $STOCK/system"; exit 1; }
     cd device/xiaomi/nikel
-    ./extract-files.sh "$SHIFT_VENDOR" "$STOCK" 2>&1 | tee "$HERE/extract.log"
+    bash ./extract-files.sh "$SHIFT_VENDOR" "$STOCK" 2>&1 | tee "$HERE/extract.log"
     nf=$(grep -c 'file not found' "$HERE/extract.log" || true)
     echo "files not found: $nf (should be 0; details in extract.log)"
     ;;
@@ -115,8 +118,12 @@ build)
     unset USE_CCACHE CCACHE_EXEC
     if [ "${NIKEL_CCACHE:-0}" = "1" ] && [ -x prebuilts/misc/linux-x86/ccache/ccache ]; then
         export USE_CCACHE=1
+        if [ -n "${NIKEL_CACHE:-}" ]; then
+            export CCACHE_DIR="$NIKEL_CACHE"
+            mkdir -p "$CCACHE_DIR"
+        fi
         prebuilts/misc/linux-x86/ccache/ccache -M 25G >/dev/null
-        echo "ccache: on (Lineage prebuilt)"
+        echo "ccache: on (Lineage prebuilt, dir=${CCACHE_DIR:-default})"
     else
         echo "ccache: off"
     fi
@@ -145,8 +152,15 @@ JSEC
         echo; echo "BUILD OK:"; ls -l out/target/product/nikel/lineage-15.1-*-nikel.zip
         # Copy the new zip next to this script, so an older copy there is
         # never installed by mistake, and show both so the times can be compared.
-        cp -f out/target/product/nikel/lineage-15.1-*-nikel.zip "$HERE/"
-        echo "Copied to the project folder:"; ls -l "$HERE"/lineage-15.1-*-nikel.zip
+        mv -f out/target/product/nikel/lineage-15.1-*-nikel.zip "$HERE/"
+        echo "Moved to the project folder:"; ls -l "$HERE"/lineage-15.1-*-nikel.zip
+        # Housekeeping: target_files_intermediates is regenerated on EVERY
+        # build and is the single biggest disk consumer (~35 GB) — without
+        # this, one build fills the loop disk. The OTA zip and the zip inside
+        # out/ are duplicates (the final zip is safe in $HERE above).
+        rm -rf out/target/product/nikel/obj/PACKAGING/target_files_intermediates
+        # rm -f  out/target/product/nikel/lineage_nikel-ota-*.zip
+        echo "Housekeeping: removed target_files_intermediates"
     else
         echo; echo "BUILD FAILED (exit $rc). Log: $HERE/lineage-build.log"
         grep -nE "error:|FAILED:|Error [0-9]" "$HERE/lineage-build.log" | tail -20

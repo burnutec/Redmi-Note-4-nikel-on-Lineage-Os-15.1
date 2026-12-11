@@ -1,5 +1,14 @@
-<!-- nikel: SHIFT5me ShiftOS 8.1 vendor manifest minus: android.hardware.boot (A/B boot control, nikel is not A/B); vendor.mediatek.hardware.camera.advcam/callbackclient/ccap/lomoeffect (MTK camera extras, not needed by AOSP camera apps); android.hardware.keymaster (bring-up: software keystore until Trustonic); android.hardware.gatekeeper (bring-up: software gatekeeper until Trustonic); vendor.mediatek.hardware.keymaster_attestation (Microtrust); vendor.mediatek.hardware.keyinstall (Microtrust) -->
+<!-- nikel: SHIFT5me ShiftOS 8.1 vendor manifest minus: android.hardware.boot (A/B boot control, nikel is not A/B); vendor.mediatek.hardware.camera.advcam/callbackclient/ccap/lomoeffect (MTK camera extras, not needed by AOSP camera apps); android.hardware.keymaster (bring-up: software keystore until Trustonic); vendor.mediatek.hardware.keymaster_attestation (Microtrust); vendor.mediatek.hardware.keyinstall (Microtrust). NOTE: android.hardware.gatekeeper is RESTORED here (was "software gatekeeper until Trustonic"): without the manifest entry the passthrough service cannot register (hwservicemanager "Cannot find entry"), gatekeeperd always fell back to software, and the Goodix TA rejected fingerprint enroll with "token authenticate failed" (BUGFIXES.md 12). The HAL is the AOSP shim (hardware/interfaces/gatekeeper/1.0/default) wrapping the legacy gatekeeper.mt6797.so module via ro.hardware.gatekeeper. -->
 <manifest version="1.0" type="device">
+    <hal format="hidl">
+        <name>android.hardware.gatekeeper</name>
+        <transport arch="32+64">passthrough</transport>
+        <version>1.0</version>
+        <interface>
+            <name>IGatekeeper</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
     <hal format="hidl">
         <name>android.hardware.camera.provider</name>
         <transport>hwbinder</transport>

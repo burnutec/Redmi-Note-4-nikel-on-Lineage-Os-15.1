@@ -44,7 +44,16 @@ BOARD_MKBOOTIMG_ARGS := \
     --ramdisk_offset $(BOARD_RAMDISK_OFFSET) \
     --tags_offset $(BOARD_KERNEL_TAGS_OFFSET)
 
-BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.hardware=mt6797
+BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2
+# LTE: the MTK RIL gates LTE on the ro.boot.opt_lte_support property
+# (librilutilsmtk isLteSupport() == atoi(property_get("ro.boot.opt_lte_support"))).
+# nikel's LK does not set it, so isLteSupport() returns 0 and the RIL only ever
+# sends AT+ERAT=2,0 (2G-only) -> the modem is stuck on GSM/EDGE. Passing
+# androidboot.opt_lte_support=1 here makes isLteSupport() return 1. It must stay
+# an androidboot.* arg (the LK only forwards those) and within the LK's ~100
+# character command line budget, so it is placed first. androidboot.hardware is
+# intentionally not repeated here: the LK already appends it.
+BOARD_KERNEL_CMDLINE += androidboot.opt_lte_support=1
 # Bring-up: SELinux permissive (the vendor services have no nikel policy yet)
 BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
 # Note: nikel's LK keeps only ~100 characters of this command line, so the

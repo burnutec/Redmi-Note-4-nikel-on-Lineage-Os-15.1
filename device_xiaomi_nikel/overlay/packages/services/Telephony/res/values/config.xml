@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Redmi Note 4 (nikel) Telephony overlay
+    SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+
+    <!--
+        Stock value is false, which makes MobileNetworkSettings build the
+        "Preferred network type" list from enabled_networks_except_lte_choices
+        (no LTE/4G entry) even though the modem supports and camps on LTE.
+        Setting this true adds the LTE/4G option back to the dropdown.
+    -->
+    <bool name="config_enabled_lte">true</bool>
+
+</resources>

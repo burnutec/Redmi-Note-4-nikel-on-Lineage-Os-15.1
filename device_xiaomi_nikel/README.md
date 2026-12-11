@@ -74,3 +74,20 @@ Planned for later: Aquire 4+64GB high end model for testing.
 Flash at your own risk. Only boot, system (and logo) are written by this ROM.
 Never flash preloader, lk, modem, tee or nvram partitions from other devices.
 Back up nvram/nvdata before trying anything.
+
+## TEE / gatekeeper notes (Kinibi, trustonic t-base 302C)
+- The `mobicore` service is defined ONLY in `/system/etc/init/nikel-fp.rc`
+  (patched mcDriverDaemon, TA storage in /data/misc/mcregistr — PM keeps
+  deleting /data/app/mcRegistry at every boot, see the 14.1 BUGFIXES 10b-f).
+  A duplicate `service mobicore` in the ramdisk init.nikel.rc silently shadows
+  it (ramdisk parses first) and brings the bug back: enroll succeeds, verify
+  always fails ("wrong pattern" even with the correct pattern).
+- `/system/bin/ld.mc` MUST be MIUI nikel's binary (md5 da91bbd0…), shipped
+  from goodix/ via PRODUCT_COPY_FILES. Android 8.1's core_minimal.mk installs
+  AOSP's own mclinker as `ld.mc` (md5 ed347ec0…), which silently replaces
+  nikel's: the TEE then links trustlets with the wrong linker — gatekeeper
+  enroll writes key files but verifyChallenge never matches, and the TA's
+  secure storage (rootcont) is never created. Android 7.1 did not install
+  ld.mc, which is why the 14.1 build worked without a patch.
+  patches/build/make/0001-kinibi-remove-aosp-ld-mc-nikel-ships-its-own.patch
+  removes the AOSP module from PRODUCT_PACKAGES so the blob wins.

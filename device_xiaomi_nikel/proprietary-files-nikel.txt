@@ -4,7 +4,11 @@
 
 # Trustonic t-base 302C (nikel's TEE in tee1/tee2). Bring-up: files only; the
 # daemon stays disabled until the kernel uses CONFIG_TRUSTONIC_TEE_SUPPORT (gud/302c).
-bin/mcDriverDaemon:vendor/bin/mcDriverDaemon
+# NOTE: mcDriverDaemon is NOT taken from here. The stock MIUI daemon stores TA
+# data under /data/app/mcRegistry, which PackageManagerService deletes at every
+# boot (enroll works, verify never matches). The patched daemon (storage moved
+# to /data/misc/mcregistr, md5 6edae50d…) ships from goodix/ as
+# /system/bin/mcDriverDaemon and is started by /system/etc/init/nikel-fp.rc.
 lib/libMcClient.so:vendor/lib/libMcClient.so
 lib64/libMcClient.so:vendor/lib64/libMcClient.so
 app/mcRegistry/020b0000000000000000000000000000.drbin:vendor/app/mcRegistry/020b0000000000000000000000000000.drbin

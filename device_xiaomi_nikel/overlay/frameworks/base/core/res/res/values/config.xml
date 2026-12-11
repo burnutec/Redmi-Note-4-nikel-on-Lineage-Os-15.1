@@ -46,4 +46,36 @@
 
     <!-- 4100 mAh -->
     <integer name="config_lowBatteryWarningLevel">15</integer>
+
+    <!--
+        Tethering regexes. The AOSP defaults are empty, which makes
+        ConnectivityManager.isTetheringSupported() return false and Settings
+        hides the "Hotspot & tethering" entry. The MTK WiFi driver brings the
+        softAP up as ap0 (not wlan0), so the WiFi regex must match ap\\d;
+        USB (rndis) and Bluetooth (bnep/bt-pan/bt-dun) tethering are enabled
+        too. Values mirror the known-good nikel device tree.
+    -->
+    <string-array name="config_tether_usb_regexs">
+        <item>"rndis\\d"</item>
+    </string-array>
+    <string-array name="config_tether_wifi_regexs">
+        <item>"ap\\d"</item>
+    </string-array>
+    <string-array name="config_tether_bluetooth_regexs">
+        <item>"bnep\\d"</item>
+        <item>"bt-pan"</item>
+        <item>"bt-dun"</item>
+    </string-array>
+
+    <!-- Multi-user (up to 4 users) -->
+    <bool name="config_enableMultiUserUI">true</bool>
+    <integer name="config_multiuserMaximumUsers">4</integer>
+
+    <!-- Miracast / WiFi Display (Cast) -->
+    <bool name="config_enableWifiDisplay">true</bool>
+
+    <!-- Notification LED: green, 500 ms on / 2000 ms off -->
+    <color name="config_defaultNotificationColor">#ff00ff00</color>
+    <integer name="config_defaultNotificationLedOn">500</integer>
+    <integer name="config_defaultNotificationLedOff">2000</integer>
 </resources>

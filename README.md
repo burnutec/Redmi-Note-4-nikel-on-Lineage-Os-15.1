@@ -1,66 +1,91 @@
-# Redmi-Note-4-nikel-on-Lineage-Os-15.1
-This project aims at resurrecting a long forgotten phone with a very capable SOC.
-
 # LineageOS 15.1 for Redmi Note 4 MTK (nikel)
 
 Unofficial port of LineageOS 15.1 (Android 8.1) to the Xiaomi Redmi Note 4
 MediaTek version (codename nikel, MT6797 Helio X20).
+This project aims at resurrecting a long forgotten phone with a very capable SOC.
 
 ## Goal
 A daily-usable Android 8.1 for nikel, built on SHIFTPHONES' open
 MT6797 Oreo kernel, with nikel's own drivers ported on top.
 
-## Status (V11)
-Working:
-- Display, touch, capacitive keys, notification LED
-- Sound (speaker, headphones), microphone
-- Wi-Fi, Bluetooth, charging, MTP, GPU
-- SIM, network registration, 2G data, IMEI/baseband
-- Rotation (BMI160), light sensor (LTR-579)
-- Custom boot logo and boot animation
+## Notes
+if you want Google play services (Playstore, etc..) install <a href="https://opengapps.org/?arch=arm64&api=8.1">Open GApps</a> with twrp, if not here's some alternative:<br>
+<a href="https://f-droid.org/">F-Droid</a> is the app distribution ecosystem for Android where your user freedom comes first.<br>
+<a href="https://auroraoss.com/files">Aurora Store</a> The most popular Google Play alternative, free and Open Source interface, simple and secure.
 
-## Status (V12)
-Working:
-- Magnetometer now works , needs refinement.
-- Proximity sensor.
+# Status
 
-## Status (V13)
-Working:
-- Magnetometer (YAS537): calibrates itself after a figure-8 motion,
-  reads Earth's field correctly (~50 µT)
-- The pressure sensor that SHIFT's sensor program reported is now hidden;
-  the Redmi Note 4 has no barometer
-- Light under the capacitive keys, and its settings
-- IR Blaster now works.  
+<table>
+<tr>
+</tr>
+<tr>
+<td>
 
-Note: after every reboot the compass needs one figure-8 motion before it is accurate.
+| Names | status | note |
+|---|---|---|
+| Display | ✅ |  |
+| Touch | ✅ |  |
+| Sound | ✅ |  |
+| Wi-Fi | ✅ |  |
+| Bluetooth | ✅ |  |
+| GPS | ✅ |  |
+| Sensors | ✅ |  |
+| 2G/LTE data | ✔️ | 3G untested |
+| IMEI | ✅ |  |
+| Compass (YAS537) | ✅ |  |
+| IR blaster | ❓ | untested |
+| capacitive-key light | ✅ |  |
+| Fingerprint | ⚠️ | FPC1145->partial<br> Goodix ->works |
+| Camera (Front/Back) | ✅ |  |
+| flash/flashlight | ✅ |  |
+| dual-SIM | ✅ |  |
+| Call | ❌ | never work since 7.1 |
+| USSD | ✅ |  |
+| Hotspot | ⚠️ | 2.4 Ghz only, 5 Ghz not working yet |
+| Miracast/Cast| ❓ | untested |
+| FM/AM Radio | ❓ | untested |
+| SDCARD | ✅ | FAT, FAT32, EXFAT, NTFS |
 
-## Status (V14)
-Adds Fingerprint support, since the devices were shipped with multiple type of sensors. 
-The rom only supports the FPC1145 sensor for now.
 
-## Status (V15)
-Video playback / MDP fixed.
+</td>
+<td>
 
-## Status (V16)
-- Fingerprint (FPC1145) works: enroll + unlock. 
-Kernel driver nikel_fpc_irq, MIUI’s HAL behind a 2.1 wrapper.
-Enrollment uses MIUI’s built-in token-check bypass until the hardware gatekeeper/keymaster are in use.
-On every new reboot PIN or swipe need to be entered , next unlock will unlock by the fingerprint reader.
+| Names | status | note |
+|---|---|---|
+| Video playback / MDP | ✅ |  |
+| Fingerprint enroll + unlock (Goodix) | ✅ | works |
+| fingerprint survives reboots | ✅ |  |
+| Tap to wake | ❌ |  |
+| Bckup menu in setting | ⚠️ | it show nothing |
+| Front camera resolution | ⚠️ | it wrong but camera work |
+| Off-charging | ⚠️ | No charging animation: with the charger connected while powered off, the phone boots straight to Android (off-mode-charge=0); the PMIC still charges. See [BUGFIXES §24](device_xiaomi_nikel/BUGFIXES.md). |
 
-## Status (V17)
-Camera, flash , Front Camera works.
-Flash as Flashlight works.
-No AutoFocus yet, in progress.
-Fingerptint reader now survives Wipes and Reboots.
+</td>
+</tr>
+</table>
 
-Not working yet: calls, 3G/LTE.
+
+## Reporting bugs
+
+This is an unofficial port; a report without logs cannot be diagnosed.
+Please read **[BUG_REPORTING.md](BUG_REPORTING.md)** first, then open a
+[bug report](https://github.com/CoreXGT/RedmiNote4-nikel-LineageOS15.1/issues/new?template=bug_report.yml).
+
+Include the exact build (ZIP filename + SHA256/MD5), the device variant
+(RAM/storage), the previous ROM, the TWRP version, whether you used
+**Format Data** (not just Wipe), and the logs listed in the guide
+(`pstore`, `last_kmsg`, `dmesg`, `logcat`, TWRP log).
+
+Never upload `nvram`, `nvdata`, `proinfo`, `devinfo`, `tee1/tee2`,
+`preloader` or `lk` dumps, and remove IMEI/serial/phone number/MAC/Wi-Fi
+name from the logs.
 
 ## Credits
 - SHIFTPHONES: kernel and vendor base (SHIFT5me)
 - LineageOS project
 - Mainline Linux yamaha-yas530 driver (YAS537 support)
 - IR Blaster fix from Ruben's nikel defconfig
+- Burnutec for the idea
 
 ## Note
 Proprietary vendor files are not included in this repository.

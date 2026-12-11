@@ -21,7 +21,21 @@ LOCAL_POST_INSTALL_CMD := \
 include $(BUILD_PREBUILT)
 
 # Boot logo (MTK logo partition), flashed by the ROM zip: see releasetools.py
-$(call add-radio-file,radio/logo.bin)
+# $(call add-radio-file,radio/logo.bin)
+
+# Goodix fingerprint firmware (goodixfp.*) lives in the /firmware/image
+# partition (MIUI). The kernel goodix driver and the TA load it from
+# /etc/firmware; link each image there. See BUGFIXES.md #10b (LOS 14.1).
+GOODIX_IMAGES := \
+    goodixfp.b00 goodixfp.b01 goodixfp.b02 goodixfp.b03 \
+    goodixfp.b04 goodixfp.b05 goodixfp.b06 goodixfp.mdt
+GOODIX_SYMLINKS := $(addprefix $(TARGET_OUT_ETC)/firmware/,$(notdir $(GOODIX_IMAGES)))
+$(GOODIX_SYMLINKS): $(LOCAL_INSTALLED_MODULE)
+	@echo "Goodix firmware link: $@"
+	@mkdir -p $(dir $@)
+	@rm -rf $@
+	$(hide) ln -sf /firmware/image/$(notdir $@) $@
+ALL_DEFAULT_INSTALLED_MODULES += $(GOODIX_SYMLINKS)
 
 # Sub-directories last: their Android.mk files change LOCAL_PATH
 include $(call all-makefiles-under,$(LOCAL_PATH))

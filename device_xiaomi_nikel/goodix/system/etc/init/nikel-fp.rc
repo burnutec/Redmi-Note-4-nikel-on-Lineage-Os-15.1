@@ -1,0 +1,94 @@
+# nikel fingerprint — FPC1145 + Kinibi TEE (MIUI FPC stack), see BUGFIXES.md 10b
+# Installed as /system/etc/init/nikel-fp.rc (late import: use post-fs-data,
+# NOT on fs — that trigger has already fired when this file is parsed).
+
+on post-fs-data
+    # TA secure storage (Kinibi registry base). MUST live outside /data/app:
+    # PackageManagerService.reconcileApps() deletes every non-APK directory
+    # under /data/app at systemReady ("Destroying /data/app/mcRegistry due to:
+    # Missing base APK"), which wiped the Goodix TA's stored templates every
+    # boot (enroll worked, unlock always failed with GF_ERROR_NOT_MATCH).
+    # NOTE the truncated name "mcregistr": mcDriverDaemon hardcodes the full
+    # storage paths as fixed-length string constants, so the patched daemon
+    # (see BUGFIXES.md 10b-f) uses "/data/misc/mcregistr..." to keep every
+    # path byte-for-byte the same length as the original.
+    mkdir /data/misc/mcregistr 0775 system system
+    mkdir /data/misc/mcregistr/TbStorage 0775 system system
+    # nikel: MIUI's init.trustonic.rc exports MC_AUTH_TOKEN_PATH=/efs, but LOS
+    # has no /efs and the rootfs is read-only after boot (mkdir /efs fails
+    # silently - tested, BUGFIXES.md 12). /data is the LOS-typical value and
+    # works: with the software gatekeeper (BUGFIXES.md 12) the Kinibi
+    # gatekeeper TA is not used at all, so this path is moot for lockscreen.
+    export MC_AUTH_TOKEN_PATH /data
+    chown system system /dev/goodix_fp
+    chmod 0660 /dev/goodix_fp
+    chown system system /dev/fpsensor
+    chmod 0660 /dev/fpsensor
+    chown system system /dev/mobicore
+    chmod 0600 /dev/mobicore
+    chown system system /dev/mobicore-user
+    chmod 0666 /dev/mobicore-user
+    chown system system /dev/t-base-tui
+    chmod 0666 /dev/t-base-tui
+    chown system system /dev/uinput
+    chmod 0666 /dev/uinput
+    chown system system /sys/devices/soc/soc:fpc_interrupt@0/clk_enable
+    chown system system /sys/devices/soc/soc:fpc_interrupt@0/hw_reset
+    chown system system /sys/devices/soc/soc:fpc_interrupt@0/chip_id
+    chown system system /sys/devices/soc/soc:fpc_interrupt@0/irq
+    chown system system /sys/devices/soc/soc:fpc_interrupt@0/do_wakeup
+    chmod 0660 /sys/devices/soc/soc:fpc_interrupt@0/clk_enable
+    chmod 0660 /sys/devices/soc/soc:fpc_interrupt@0/hw_reset
+    chmod 0660 /sys/devices/soc/soc:fpc_interrupt@0/chip_id
+    chmod 0660 /sys/devices/soc/soc:fpc_interrupt@0/irq
+    chmod 0660 /sys/devices/soc/soc:fpc_interrupt@0/do_wakeup
+    mkdir /data/fpsensor 0770 system system
+    mkdir /data/gf_data 0770 system system
+    mkdir /data/fpc 0770 system system
+    mkdir /data/fpc/socket 0770 system system
+    start mobicore
+
+on property:dev.bootcomplete=1
+    # nikel: (kept for reference) starting the daemon here is too late - the
+    # framework's class late_start already launched fps_hal before this
+    # trigger and the gf lib caches the failed first getService() forever.
+    # The daemon is in class late_start below, ordered before fps_hal.
+
+service mobicore /system/bin/mcDriverDaemon -r /system/app/mcRegistry/020f0000000000000000000000000000.drbin -r /system/app/mcRegistry/05120000000000000000000000000000.drbin -r /system/app/mcRegistry/070b0000000000000000000000000000.drbin -r /system/app/mcRegistry/020b0000000000000000000000000000.drbin -r /system/app/mcRegistry/05070000000000000000000000000000.drbin -r /system/app/mcRegistry/04020000000000000000000000000000.drbin -r /system/app/mcRegistry/05230000000000000000000000000000.drbin
+    user system
+    group system
+    oneshot
+
+# Goodix: real sensor (gf_ta.axf loaded into the TEE by the kernel driver at
+# probe). fingerprintd (MIUI) loads HAL id "gf_fingerprint" which talks to
+# this daemon's IGoodixFingerprintDaemon binder.
+# nikel: class late_start (NOT a bootcomplete trigger) so the daemon is
+# started by init together with the other late_start services, in file
+# order: nikel-fp.rc is parsed before the HIDL .rc files, so goodixfpd is
+# started BEFORE fps_hal. This guarantees IGoodixFingerprintDaemon is
+# registered when the HAL's gf lib calls getService() for the first time -
+# the gf lib caches the daemon proxy from that first call, and a failed
+# first call poisons every later enroll/verify callback (the "silent
+# failure" of BUGFIXES.md 11/12). The onrestart below re-syncs the HAL if
+# the daemon is ever restarted (crash, kill): the gf lib's
+# GoodixBinderDiednotify only logs "binder died" and never re-registers, so
+# without the restart the HAL would keep sending callbacks into the dead
+# proxy.
+service goodixfpd /system/bin/goodixfingerprintd
+    class late_start
+    user system
+    group system sdcard_rw
+    # nikel: goodixfingerprintd + libkeymaster1 are MIUI 7.1 (keymaster1);
+    # the 8.1 system has same-named libkeymaster_messages/softkeymaster/
+    # keystore_binder that lack the 7.1 symbols. Search /vendor/lib64 (our
+    # 7.1 copies) first so the daemon links.
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    oneshot
+    # nikel: bring the fingerprint HAL up against the (fresh) daemon.
+    onrestart start fps_hal
+
+service fingerprintd /system/bin/fingerprintd
+    class late_start
+    user system
+    group system
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64

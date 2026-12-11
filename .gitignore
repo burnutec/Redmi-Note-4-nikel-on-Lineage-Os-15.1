@@ -1,0 +1,14 @@
+nikel_build/*.tar.gz
+nikel_build/*.zip
+nikel_build/*.log
+nikel_build/*.img
+nikel_build/*.bak*
+nikel_build/local-key*
+nikel_build/nikel-Image.gz-dtb*
+
+# Generated kernel prebuilt (rebuilt by nikel_setup_and_build.sh / nikel_lineage_build.sh)
+device_xiaomi_nikel/prebuilt/Image.gz-dtb
+
+# Local working copies / large inputs (not part of the device tree)
+nikel_build/stock-3x64/
+/bootanimation/

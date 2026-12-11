@@ -38,6 +38,14 @@ on boot
     chown system system /dev/irtx
     chmod 0660 /dev/irtx
 
+    # nikel: ghost touch on the capacitive nav keys. The FocalTech panel
+    # (ft5x0x, firmware not readable = 0,0) emits 8-10 ms fake taps at
+    # y=2100 (out of range) in the virtualkeys zones whenever the modem
+    # scans (boot PLMN search, airplane toggle, cell reselect). The stock
+    # debounce is 0, so they pass. 30 ms filters the ghosts (incl. the
+    # occasional longer one); real presses (>50 ms) still pass.
+    write /sys/module/tpd_setting/parameters/tpd_em_debounce_time 30
+
     # Goodix fingerprint (nikel stock has gf_ta.axf in mcRegistry)
     chown system system /dev/goodix_fp
     chmod 0660 /dev/goodix_fp
@@ -57,29 +65,23 @@ on boot
     chown system system /sys/class/leds/button-backlight/brightness
     chmod 0664 /sys/class/leds/button-backlight/brightness
 
-# Trustonic t-base 302c (nikel's TEE, kernel gud/302c). Daemon command line
-# as in MIUI's init.trustonic.rc; the daemon reads its trustlets from the
-# fixed path /system/app/mcRegistry (a link to /vendor/app/mcRegistry, see
-# mcregistry/Android.mk).
+# Trustonic t-base 302c (nikel's TEE, kernel gud/302c).
+# The `mobicore` service itself is NOT defined here on purpose: it must come
+# from the late-imported /system/etc/init/nikel-fp.rc, which runs the
+# patched mcDriverDaemon (/system/bin, TA storage moved to
+# /data/misc/mcregistr) and creates that storage dir. A second `service
+# mobicore` in the ramdisk parses first and silently shadows nikel-fp.rc's
+# definition, which then starts the UNPATCHED /vendor/bin daemon whose
+# /data/app/mcRegistry storage is deleted by PackageManagerService at every
+# boot — enroll succeeds but verify/enroll persistence breaks (pattern /
+# fingerprint unlock always fails).
 on fs
-    mkdir /data/app/mcRegistry 0775 system system
-    mkdir /data/app/mcRegistry/TbStorage 0775 system system
     chmod 0600 /dev/mobicore
     chown system system /dev/mobicore
     chmod 0666 /dev/mobicore-user
     chown system system /dev/mobicore-user
     chmod 0666 /dev/t-base-tui
     chown system system /dev/t-base-tui
-
-# after mount_all (on fs, init.mt6797.rc), so /vendor/bin is there
-on post-fs
-    start mobicore
-
-service mobicore /vendor/bin/mcDriverDaemon -r /system/app/mcRegistry/020f0000000000000000000000000000.drbin -r /system/app/mcRegistry/05120000000000000000000000000000.drbin -r /system/app/mcRegistry/070b0000000000000000000000000000.drbin -r /system/app/mcRegistry/020b0000000000000000000000000000.drbin -r /system/app/mcRegistry/05070000000000000000000000000000.drbin -r /system/app/mcRegistry/04020000000000000000000000000000.drbin -r /system/app/mcRegistry/05230000000000000000000000000000.drbin
-    class core
-    user system
-    group system
-    oneshot
 
 # Fingerprint (FPC1145, TEE). MIUI's HAL reads /sys/bus/platform/devices/
 # soc:fpc_interrupt@0 (kernel nikel_fpc_irq) and keeps data in /data/fpc.
@@ -100,3 +102,47 @@ on post-fs-data
 # Restart the HAL together with cameraserver so both start clean.
 on property:init.svc.cameraserver=restarting
     restart camerahalserver
+
+# nikel: off-charging (KPOC). The AOSP /sbin/charger draws to the MTK
+# triple-buffered fb0 (virtual_size 1088x5760) and stays blank. The SHIFT5me
+# base ROM, whose KPOC works, uses MTK's kpoc_charger instead, so use that
+# native mt6797 binary (from SHIFT5me /system/bin) together with its
+# libshowlogo.so / libsysenv_system.so libs (installed to /system/lib).
+# In charger mode /system is not mounted, and init.rc's `on charger`
+# (class_start charger) runs before this file's `on charger`, so the service
+# is `disabled` (skipped by class_start) and started explicitly here after
+# /system is mounted. libshowlogo reads the raw MTK `logo` partition.
+on charger
+    mount ext4 /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/system /system ro wait
+    # libshowlogo reads the raw MTK logo partition via /logo; mount_all (which
+    # creates the emmc symlink) does not run in charger mode, so create it here.
+    symlink /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/logo /logo
+    # Off-charging UI (kpoc_charger) is DISABLED: it crashes inside libshowlogo
+    # (MTK gralloc/fb0) and init's restart loop keeps the SoC/display busy, which
+    # heats the device. Instead blank the backlight a few seconds after boot (the
+    # display driver's late_resume turns it back on otherwise) and let the CPU
+    # suspend; the PMIC keeps charging safely. To boot, unplug + press power.
+    start blank_backlight
+
+# Blank the backlight once the display driver has finished resuming (see above).
+service blank_backlight /system/bin/blank_backlight.sh
+    class charger
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:charger:s0
+
+service kpoc_charger /system/bin/kpoc_charger
+    class charger
+    disabled
+    user root
+    group root graphics
+    seclabel u:r:charger:s0
+
+# nikel: force off-mode-charge=0 so a powered-off device + charger boots
+# straight to Android (the KPOC charging UI crashes on this MTK fb0 and its
+# restart loop heats the device). Persisted via /proc/lk_env (backing store =
+# the para partition); LK reads it on the next boot.
+on boot
+    write /proc/lk_env off-mode-charge=0

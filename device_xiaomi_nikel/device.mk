@@ -40,6 +40,15 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/keylayout/mtk-tpd-kpd.kl:system/usr/keylayout/mtk-tpd-kpd.kl
 
+# nikel: off-charging (KPOC) - MTK kpoc_charger from the SHIFT5me base ROM
+# (native mt6797, Android 8.1) plus the libs its libshowlogo links against.
+# Started by init.nikel.rc's `on charger` (see there).
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/kpoc/kpoc_charger:system/bin/kpoc_charger \
+    $(LOCAL_PATH)/kpoc/libshowlogo.so:system/lib/libshowlogo.so \
+    $(LOCAL_PATH)/kpoc/libsysenv_system.so:system/lib/libsysenv_system.so \
+    $(LOCAL_PATH)/rootdir/blank_backlight.sh:system/bin/blank_backlight.sh
+
 # NVRAM mountpoints inside system/vendor (see init.nikel.rc)
 PRODUCT_PACKAGES += \
     nikel_vendor_mountpoints
@@ -111,3 +120,62 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml
+
+# nikel: the real fingerprint sensor is a GOODIX on SPI0 (goodix,goodix-fp),
+# not the FPC1145. The kernel goodix driver loads gf_ta.axf into the Kinibi TEE
+# at probe and exposes /dev/goodix_fp. Userspace (MIUI): mcDriverDaemon +
+# goodixfingerprintd + fingerprintd (HAL id gf_fingerprint) behind our 2.1
+# wrapper (fingerprint/, backend "gdx"), the 66-file mcRegistry and the TEE
+# gatekeeper HAL. See device/xiaomi/nikel/goodix/ and init.nikel-fp.rc.
+# nikel: the HW gatekeeper HAL is now the AOSP shim pair from
+# hardware/interfaces/gatekeeper/1.0/default: the passthrough service dlopens
+# android.hardware.gatekeeper@1.0-impl.so, whose Gatekeeper.cpp calls
+# hw_get_module("gatekeeper") -> gatekeeper.mt6797.so (ro.hardware.gatekeeper
+# in system.prop) -> the Kinibi tlTeeGatekeeper TA. The SHIFT build shipped
+# only the service, never the -impl, and the manifest entry was removed, so
+# the HAL never registered and gatekeeperd silently fell back to software
+# (logcat: "Could not get passthrough implementation" + "falling back to
+# software GateKeeper"). Software tokens cannot be authenticated by the
+# Goodix TA ("token authenticate failed" -> enroll err 1058, BUGFIXES.md 12),
+# so with HW gatekeeper working, pattern/PIN tokens are TEE-signed again and
+# fingerprint enroll can pass token authentication.
+PRODUCT_PACKAGES += \
+    mcDriverDaemon \
+    goodixfingerprintd \
+    fingerprintd \
+    android.hardware.gatekeeper@1.0-service \
+    android.hardware.gatekeeper@1.0-impl \
+    fingerprint.goodix \
+    android.hardware.biometrics.fingerprint@2.1-service.goodix
+
+# ld.mc (md5 da91bbd0…): Kinibi's on-device trustlet linker. AOSP builds its
+# own mclinker as "ld.mc" (build/make/target/product/core_minimal.mk), which
+# silently replaces MIUI's and breaks the TEE: trustlets link to tlbin with
+# the wrong linker, gatekeeper enroll writes keys but verify never matches.
+# patches/build/make/0001-kinibi-remove-aosp-ld-mc-*.patch drops the AOSP
+# module from PRODUCT_PACKAGES so this copy owns /system/bin/ld.mc.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/goodix/system/etc/init/nikel-fp.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/nikel-fp.rc \
+    $(LOCAL_PATH)/goodix/system/bin/ld.mc:$(TARGET_COPY_OUT_SYSTEM)/bin/ld.mc \
+    $(LOCAL_PATH)/goodix/vendor/lib64/hw/gf_fingerprint.default.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/gf_fingerprint.default.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/hw/gatekeeper.mt6797.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/gatekeeper.mt6797.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libgf_ca.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libgf_ca.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libgf_algo.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libgf_algo.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libgf_hal.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libgf_hal.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libgoodixfingerprintd_binder.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libgoodixfingerprintd_binder.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libMcClient.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libMcClient.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libMcRegistry.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libMcRegistry.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libkeymaster1.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libkeymaster1.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libkeymaster_messages.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libkeymaster_messages.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libkeystore_binder.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libkeystore_binder.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libsoftkeymaster.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libsoftkeymaster.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libsoftkeymasterdevice.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libsoftkeymasterdevice.so \
+    $(LOCAL_PATH)/goodix/vendor/lib64/libprotobuf-cpp-lite.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libprotobuf-cpp-lite.so \
+    $(LOCAL_PATH)/goodix/vendor/lib/hw/gatekeeper.mt6797.so:$(TARGET_COPY_OUT_VENDOR)/lib/hw/gatekeeper.mt6797.so \
+    $(LOCAL_PATH)/goodix/vendor/lib/libfmcust.so:$(TARGET_COPY_OUT_VENDOR)/lib/libfmcust.so \
+    $(LOCAL_PATH)/goodix/vendor/lib/libMcClient.so:$(TARGET_COPY_OUT_VENDOR)/lib/libMcClient.so \
+    $(LOCAL_PATH)/goodix/vendor/lib/libMcRegistry.so:$(TARGET_COPY_OUT_VENDOR)/lib/libMcRegistry.so
+
+# 66-file Kinibi registry (Goodix + gatekeeper trustlets + gf_ta.axf)
+$(foreach f,$(wildcard $(LOCAL_PATH)/goodix/system/app/mcRegistry/*),\
+    $(eval PRODUCT_COPY_FILES += $(f):$(TARGET_COPY_OUT_SYSTEM)/app/mcRegistry/$(notdir $(f))))

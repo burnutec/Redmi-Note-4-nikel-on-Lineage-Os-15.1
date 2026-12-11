@@ -1,0 +1,11 @@
+# Keep the blank issue option enabled so the maintainer can create and pin the
+# "READ FIRST" guide. The bug report form is still the first option.
+blank_issues_enabled: true
+
+contact_links:
+  - name: Bug reporting guide (read this first)
+    url: https://github.com/CoreXGT/RedmiNote4-nikel-LineageOS15.1/blob/main/BUG_REPORTING.md
+    about: What to collect, how to capture logs, and privacy rules.
+  - name: Latest release (download + checksum)
+    url: https://github.com/CoreXGT/RedmiNote4-nikel-LineageOS15.1/releases
+    about: Download the latest build and verify its checksum.

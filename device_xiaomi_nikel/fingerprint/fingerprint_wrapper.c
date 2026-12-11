@@ -78,7 +78,11 @@ static const struct backend backends[] = {
 	/* MIUI V10.2.2.0.MBFCNXM lib64/hw/fingerprint.mt6797.so: HMI at
 	 * 0x19008, the flag is the first byte of .bss at 0x19140 */
 	{ "fpc", VENDOR_DIR "fpc_fingerprint.miui.so", 38848, 0x138 },
-	/* { "gdx", VENDOR_DIR "gf_fingerprint.miui.so" },   Goodix: later */
+	/* nikel: the real sensor is a Goodix on SPI0 (goodix,goodix-fp), not the
+	 * FPC1145. MIUI's gf_fingerprint.default.so is a 2.0 fingerprint HAL; the
+	 * wrapper bridges it to 2.1. No enrol-token workaround (Goodix uses the
+	 * TEE gatekeeper). */
+	{ "gdx", VENDOR_DIR "gf_fingerprint.default.so", 0, 0 },
 	/* { "lc",  VENDOR_DIR "fpsensor_fingerprint.miui.so" }, later */
 };
 
@@ -218,7 +222,6 @@ static void fids_del(uint32_t fid)
 		}
 	}
 }
-
 /* called by the vendor HAL, possibly from its own threads */
 static void wrap_notify(const fingerprint_msg_t *in)
 {
@@ -226,6 +229,7 @@ static void wrap_notify(const fingerprint_msg_t *in)
 	fingerprint_notify_t cb;
 
 	pthread_mutex_lock(&lock);
+	LOGI("vendor notify: type=%d", msg.type);
 	switch (msg.type) {
 	case FINGERPRINT_TEMPLATE_ENROLLING:
 		if (msg.data.enroll.samples_remaining == 0)
@@ -263,6 +267,47 @@ static int wrap_set_notify(struct fingerprint_device *dev, fingerprint_notify_t 
 
 		if (ret)
 			LOGE("set_notify failed: %d", ret);
+		else {
+			LOGI("set_notify: vendor callback armed");
+			/* nikel: verify the vendor lib actually stored our callback
+			 * in the device struct (offset of fingerprint_device::notify
+			 * after hw_device_t). If it did not, events never reach us. */
+			fingerprint_notify_t stored = *(fingerprint_notify_t *)
+				((char *)vendor + sizeof(struct hw_device_t));
+			LOGI("set_notify: stored=%p wrap_notify=%p %s",
+			     stored, (void *)wrap_notify,
+			     stored == wrap_notify ? "OK" : "MISMATCH");
+		}
+
+		/* nikel: the MIUI gf lib never calls
+		 * BpGoodixFingerprintDaemon::init() itself (in MIUI 7.1 that
+		 * was fingerprintd's job, HAL 2.0). On 8.1 fingerprintd is
+		 * AOSP and never calls it, so the daemon event receiver never
+		 * starts and enroll results never reach the framework
+		 * (BUGFIXES.md 12). The LD_PRELOAD hook (gf_init_hook.so)
+		 * captured the gf lib's callback proxy at ctor time; now that
+		 * the device is fully ready, start the receiver:
+		 * setDevice(proxy, g_device) + init(g_service, proxy). */
+		{
+			static int receiver_started = 0;
+			if (!receiver_started) {
+				void (*start_receiver)(void) = NULL;
+				void *h = dlopen(
+					"/vendor/lib64/hw/gf_init_hook.so",
+					RTLD_NOW | RTLD_NOLOAD);
+				if (h)
+					*(void **)(&start_receiver) =
+						dlsym(h, "nikel_start_receiver");
+				if (start_receiver) {
+					LOGI("starting daemon event receiver");
+					start_receiver();
+					receiver_started = 1;
+				} else {
+					LOGE("gf_init_hook not loaded - "
+					     "receiver will not start");
+				}
+			}
+		}
 		return ret;
 	}
 }
@@ -282,6 +327,15 @@ static int wrap_enroll(struct fingerprint_device *dev, const hw_auth_token_t *to
 		       uint32_t gid, uint32_t timeout_sec)
 {
 	(void)dev;
+	/* nikel: re-arm the vendor callback on every enroll. The MIUI gf lib
+	 * caches its daemon binder proxy; if the daemon was restarted the proxy
+	 * is dead and GoodixBinderDiednotify::binderDied only rebinds the
+	 * service - it never calls set_notify_callback again, so results would
+	 * go into a dead proxy (BUGFIXES.md 12). Re-sending set_notify here
+	 * re-registers a live callback cheaply (it is a no-op when already
+	 * registered). */
+	if (client_notify)
+		vendor->set_notify(vendor, wrap_notify);
 	return vendor->enroll(vendor, token, gid, timeout_sec);
 }
 
@@ -431,7 +485,7 @@ static int wrap_open(const hw_module_t *module, const char *id, hw_device_t **de
 		return -EBUSY;
 	}
 
-	property_get("ro.boot.fpsensor", sensor, "fpc");
+	property_get("ro.boot.fpsensor", sensor, "gdx");
 	for (i = 0; i < sizeof(backends) / sizeof(backends[0]); i++)
 		if (!strcmp(sensor, backends[i].fpsensor))
 			be = &backends[i];
@@ -442,6 +496,27 @@ static int wrap_open(const hw_module_t *module, const char *id, hw_device_t **de
 
 	LOGI("open: sensor '%s', HAL %s", sensor, be->lib);
 	wait_for_tee();
+
+	/*
+	 * nikel: the Goodix HAL pulls in MIUI's 7.1 keymaster1, which needs the
+	 * 7.1 keymaster_messages/softkeymaster/keystore_binder symbols. The 8.1
+	 * system copies of those libs (same SONAME) lack the 7.1 symbols and are
+	 * picked first in the fingerprint HAL namespace, so dlopen(gf_fingerprint)
+	 * fails with "cannot locate symbol copy_size_and_data_from_buf". Preload
+	 * the vendor 7.1 copies RTLD_GLOBAL so libkeymaster1 binds to them.
+	 */
+	{
+		static const char * const preload[] = {
+			"/vendor/lib64/libkeymaster_messages.so",
+			"/vendor/lib64/libsoftkeymaster.so",
+			"/vendor/lib64/libsoftkeymasterdevice.so",
+			"/vendor/lib64/libkeystore_binder.so",
+			NULL,
+		};
+		int i;
+		for (i = 0; preload[i]; i++)
+			dlopen(preload[i], RTLD_NOW | RTLD_GLOBAL);
+	}
 
 	handle = dlopen(be->lib, RTLD_NOW);
 	if (!handle) {

@@ -59,4 +59,4 @@ extract "$MY_DIR"/proprietary-files-nikel.txt "$LINKS/nikel"
 echo "== nikel fix-ups"
 python3 "$MY_DIR"/camera/patch_libcameracustom.py "$LINEAGE_ROOT"/vendor/"$VENDOR"/"$DEVICE"/proprietary
 
-"$MY_DIR"/setup-makefiles.sh
+bash "$MY_DIR"/setup-makefiles.sh

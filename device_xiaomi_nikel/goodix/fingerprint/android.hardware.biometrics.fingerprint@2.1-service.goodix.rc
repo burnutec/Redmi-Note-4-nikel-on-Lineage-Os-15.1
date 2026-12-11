@@ -1,0 +1,6 @@
+service fps_hal_goodix /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.1-service.goodix
+    class late_start
+    user system
+    group system input
+    # nikel: the HAL talks to goodixfingerprintd via binder; no LD_PRELOAD
+    # hook, no gf lib 2.0 wrapper.
